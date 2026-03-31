@@ -1,0 +1,81 @@
+---
+title: "Validate text"
+description: "Check whether article body text fits a layout slot and get word count feedback."
+---
+
+## GET /api/validate
+
+Validates article body text against a named slot type. Returns a word count, a target, and any overflow text that did not fit.
+
+<Note>
+  The validate endpoint uses the browser's Pretext text engine — the page must be rendered in a browser context. It is implemented as a React route at `/api/validate`.
+</Note>
+
+### Query parameters
+
+<ParamField query="text" type="string" required>
+  The article body text to validate.
+</ParamField>
+
+<ParamField query="slotType" type="string" required>
+  The layout slot to validate against. Must be one of: `lead`, `story-3col`, `story-2col`, `story-4col`, `story-3col-tall`, `story-3col-mid`, `story-4col-tall`, `editorial`.
+</ParamField>
+
+<ParamField query="font" type="string">
+  Font string passed to the Pretext engine. Defaults to `"20px Newsreader"`.
+</ParamField>
+
+### Response
+
+```json
+{
+  "fits": true,
+  "currentWords": 748,
+  "targetWords": 750,
+  "needed": 2,
+  "overflow": ""
+}
+```
+
+<ResponseField name="fits" type="boolean">
+  `true` if the text fits within the slot without overflow.
+</ResponseField>
+
+<ResponseField name="currentWords" type="number">
+  Word count of the input text.
+</ResponseField>
+
+<ResponseField name="targetWords" type="number">
+  Static word target for the given slot type (from `SLOT_WORD_TARGETS`).
+</ResponseField>
+
+<ResponseField name="needed" type="number">
+  Words needed to reach the target. Negative values mean the text is over the target.
+</ResponseField>
+
+<ResponseField name="overflow" type="string">
+  The text that did not fit into the slot columns. Empty string when `fits` is `true`.
+</ResponseField>
+
+### Slot word targets
+
+| Slot type | Word target |
+|-----------|-------------|
+| `lead` | 750 |
+| `story-3col` | 320 |
+| `story-2col` | 140 |
+| `story-4col` | 550 |
+| `story-3col-tall` | 670 |
+| `story-3col-mid` | 295 |
+| `story-4col-tall` | 1700 |
+| `editorial` | 1850 |
+
+<Note>
+  These targets are static constants. For word budgets computed from the actual canvas layout (accounting for headline length, image dimensions, and font size), use `GET /api/editions/:id/pages/:page/budget` instead.
+</Note>
+
+### Example
+
+```bash
+curl "http://localhost:3002/api/validate?text=Your+article+body+text&slotType=lead"
+```

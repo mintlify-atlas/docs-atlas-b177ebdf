@@ -1,0 +1,158 @@
+---
+title: "Images and shaders"
+description: "How to add images to stories and apply post-processing shader effects."
+---
+
+Images are optional on most story slots and required on `image-story` slots. Every image is described by the `ArticleImage` interface and can carry an optional shader effect applied at render time.
+
+## ArticleImage interface
+
+```typescript
+export interface ArticleImage {
+  url: string;                 // absolute URL or path under public/
+  caption: string;
+  credit: string;
+  shaderEffect: ShaderEffect;  // "dither" | "halftone" | "grain" | null
+}
+```
+
+| Field | Description |
+|-------|-------------|
+| `url` | Path to the image file. See [Storing images](#storing-images) below |
+| `caption` | Caption text rendered below the image frame |
+| `credit` | Photo credit line, e.g. `"Reuters"` or `"SA Media"` |
+| `shaderEffect` | Post-processing shader from `@paper-design/shaders-react`; `null` for no effect |
+
+---
+
+## Storing images
+
+Place all image files in the `data/images/` directory. Reference them in JSON using the absolute public path:
+
+```json
+"url": "/data/images/filename.jpg"
+```
+
+Supported formats: JPEG, PNG, and WebP all work. Use JPEG for photographs and PNG for graphics with transparency.
+
+---
+
+## Shader effects
+
+```typescript
+export type ShaderEffect = "dither" | "halftone" | "grain" | null;
+```
+
+Shaders are provided by [`@paper-design/shaders-react`](https://github.com/paper-design/shaders) and applied as a post-process over the image at render time.
+
+| Effect | Description | Best for |
+|--------|-------------|----------|
+| `"dither"` | Ordered dithering — reduces image to a limited palette | Vintage / archival feel |
+| `"halftone"` | Halftone dot pattern | Classic newspaper print simulation |
+| `"grain"` | Film grain noise overlay | Documentary / photojournalism |
+| `null` | No effect, plain image | Default |
+
+<Tip>
+For print export, `"halftone"` most closely simulates traditional newspaper printing. It is the best choice when the exported PDF will be sent to an offset press or reproduced in print.
+</Tip>
+
+---
+
+## Examples
+
+<Tabs>
+  <Tab title="halftone">
+    Classic newspaper dot pattern — ideal for most photographs.
+
+    ```json
+    "image": {
+      "url": "/data/images/protest.jpg",
+      "caption": "Demonstrators gathered outside the courthouse on Tuesday.",
+      "credit": "Reuters",
+      "shaderEffect": "halftone"
+    }
+    ```
+  </Tab>
+  <Tab title="dither">
+    Reduces the image to a limited palette with an ordered dither pattern. Best for archival or vintage aesthetics.
+
+    ```json
+    "image": {
+      "url": "/data/images/archive-1947.jpg",
+      "caption": "A rare photograph from the independence proceedings.",
+      "credit": "National Archives",
+      "shaderEffect": "dither"
+    }
+    ```
+  </Tab>
+  <Tab title="grain">
+    Adds film grain over the image. Use for documentary photography or a photojournalism feel.
+
+    ```json
+    "image": {
+      "url": "/data/images/relief-camp.jpg",
+      "caption": "Relief workers distribute supplies at the camp.",
+      "credit": "SA Media",
+      "shaderEffect": "grain"
+    }
+    ```
+  </Tab>
+  <Tab title="null (no effect)">
+    Plain image — no shader applied.
+
+    ```json
+    "image": {
+      "url": "/data/images/press-conference.jpg",
+      "caption": "The minister addressed reporters on Friday morning.",
+      "credit": "SA News Bureau",
+      "shaderEffect": null
+    }
+    ```
+  </Tab>
+</Tabs>
+
+---
+
+## image-story slots
+
+When a story's `slotType` is `"image-story"`, the image fills the **entire story frame** — no body text is rendered. This slot type is used for dominant visual stories where the photograph carries the narrative.
+
+```json
+{
+  "slotType": "image-story",
+  "section": "JUDICIARY | LANDMARK RULING",
+  "headline": "Supreme Court strikes down age restriction on maternity leave for adoptive mothers",
+  "subheadline": "Bench rules all adoptive mothers are entitled to twelve weeks of paid leave regardless of child's age at adoption",
+  "byline": "SA News Bureau / New Delhi, March 18",
+  "body": "",
+  "image": {
+    "url": "/data/images/supreme-court.jpg",
+    "caption": "The Supreme Court of India.",
+    "credit": "SA News Bureau",
+    "shaderEffect": "halftone"
+  }
+}
+```
+
+<Note>
+The `body` field is ignored for `image-story` slots. The headline, subheadline, and byline are still rendered as overlay text. An image is effectively required — an `image-story` slot with no image will render as an empty frame.
+</Note>
+
+---
+
+## Omitting images
+
+To include a story without an image, set `image` to `null` (or omit the field entirely):
+
+```json
+{
+  "slotType": "story-3col",
+  "section": "ANNAPURNA MISSION",
+  "headline": "Widow with seven children gets a fully furnished home in Nalanda",
+  "byline": "SA News Bureau / Islampur, March 17",
+  "body": "Urmila Devi of Bira Kunwar village ...",
+  "image": null
+}
+```
+
+When `image` is `null`, Pretext reclaims the image area and flows additional body text into the space.

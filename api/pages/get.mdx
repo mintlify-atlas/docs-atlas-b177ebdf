@@ -1,0 +1,209 @@
+---
+title: "Get page"
+description: "Retrieve full slot content and word budgets for a single newspaper page."
+---
+
+## GET /api/editions/:id/pages/:page
+
+Returns all slots for the requested page, with each slot's content fields and an inline word budget. Use this endpoint to inspect what has already been filled and how much space remains.
+
+## Path parameters
+
+<ParamField path="id" type="number" required>
+  The edition number (e.g. `47`).
+</ParamField>
+
+<ParamField path="page" type="string" required>
+  Two-digit page number. Valid values: `"01"` through `"06"`.
+
+  | Value | Label            |
+  | ----- | ---------------- |
+  | `01`  | Front Page       |
+  | `02`  | National         |
+  | `03`  | Global           |
+  | `04`  | Business & Tech  |
+  | `05`  | Editorial        |
+  | `06`  | Interview        |
+</ParamField>
+
+## Response
+
+Returns a page object with a `slots` map. Each key in `slots` is the slot key for that page (e.g. `lead`, `story2`, `editorial`).
+
+```json
+{
+  "page": "01",
+  "label": "Front Page",
+  "slots": {
+    "lead": {
+      "slotType": "lead",
+      "section": "NATIONAL",
+      "headline": "Headline text",
+      "subheadline": "Optional subheadline",
+      "byline": "SA News Bureau / New Delhi, March 30",
+      "body": "Article body...",
+      "image": null,
+      "budget": {
+        "columns": 5,
+        "col1": 120,
+        "colN": 150,
+        "total": 724,
+        "current": 720,
+        "pct": 99
+      },
+      "missing": []
+    }
+  }
+}
+```
+
+### Slot response fields
+
+<ResponseField name="slotType" type="string">
+  The slot type identifier, e.g. `"lead"`, `"story-3col"`, `"editorial"`. Widget slots (such as `inBrief`) use a `type` field instead.
+</ResponseField>
+
+<ResponseField name="section" type="string | null">
+  Category badge text rendered above the headline, e.g. `"NATIONAL"`. `null` if not set.
+</ResponseField>
+
+<ResponseField name="headline" type="string | null">
+  Main article headline. `null` if not set.
+</ResponseField>
+
+<ResponseField name="subheadline" type="string | null">
+  Optional deck/subheadline rendered below the headline. `null` if absent.
+</ResponseField>
+
+<ResponseField name="byline" type="string | null">
+  Attribution line, e.g. `"SA News Bureau / New Delhi, March 30"`. `null` if not set.
+</ResponseField>
+
+<ResponseField name="body" type="string">
+  Full article body text. Empty string when unfilled.
+</ResponseField>
+
+<ResponseField name="image" type="object | null">
+  Article image object, or `null` if no image is attached.
+
+  <Expandable title="ArticleImage properties">
+    <ResponseField name="url" type="string">
+      Image URL or path (e.g. `/api/local-image?file=images/photo.jpg`).
+    </ResponseField>
+    <ResponseField name="caption" type="string">
+      Caption text displayed below the image.
+    </ResponseField>
+    <ResponseField name="credit" type="string">
+      Photo credit string.
+    </ResponseField>
+    <ResponseField name="shaderEffect" type="string | null">
+      Optional visual effect applied to the image. One of `"dither"`, `"halftone"`, `"grain"`, or `null`.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="budget" type="object | null">
+  Word budget computed from the canvas layout. `null` for widget slots (e.g. `inBrief`, `kabirVaani`) that have no body word count.
+
+  <Expandable title="budget properties">
+    <ResponseField name="columns" type="number">
+      Number of text columns in the article element.
+    </ResponseField>
+    <ResponseField name="col1" type="number">
+      Word capacity of the first column. This column is shorter than the others because it includes the byline block.
+    </ResponseField>
+    <ResponseField name="colN" type="number">
+      Word capacity of subsequent (non-first) columns.
+    </ResponseField>
+    <ResponseField name="total" type="number">
+      Total word capacity across all columns.
+    </ResponseField>
+    <ResponseField name="current" type="number">
+      Current word count of the body field.
+    </ResponseField>
+    <ResponseField name="pct" type="number">
+      Fill percentage, from 0 to 100 (capped). A slot is considered filled when `pct >= 90`.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="missing" type="string[]">
+  List of required fields that are currently empty. Required fields depend on slot type — article slots require `section`, `headline`, `byline`, and `body`. An empty array means all required fields are present.
+</ResponseField>
+
+## Errors
+
+| Status | Condition                                        |
+| ------ | ------------------------------------------------ |
+| `404`  | Edition `id` does not exist                      |
+| `400`  | Page `page` does not exist in the edition        |
+
+## Example
+
+```bash
+curl http://localhost:3002/api/editions/47/pages/01
+```
+
+```json
+{
+  "page": "01",
+  "label": "Front Page",
+  "slots": {
+    "lead": {
+      "slotType": "lead",
+      "section": "NATIONAL",
+      "headline": "Major policy shift announced by central government",
+      "subheadline": "Officials say rollout begins next quarter",
+      "byline": "SA News Bureau / New Delhi, March 30",
+      "body": "The central government on Sunday announced...",
+      "image": {
+        "url": "/api/local-image?file=images/parliament.jpg",
+        "caption": "Parliament House, New Delhi",
+        "credit": "SA News",
+        "shaderEffect": null
+      },
+      "budget": {
+        "columns": 5,
+        "col1": 120,
+        "colN": 151,
+        "total": 724,
+        "current": 718,
+        "pct": 99
+      },
+      "missing": []
+    },
+    "story2": {
+      "slotType": "story-3col",
+      "section": "STATE",
+      "headline": "Local infrastructure project gets green light",
+      "subheadline": null,
+      "byline": "SA News Bureau / Panaji, March 30",
+      "body": "The state cabinet cleared the long-pending...",
+      "image": null,
+      "budget": {
+        "columns": 3,
+        "col1": 88,
+        "colN": 110,
+        "total": 308,
+        "current": 305,
+        "pct": 99
+      },
+      "missing": []
+    },
+    "inBrief": {
+      "slotType": "in-brief",
+      "type": "in-brief",
+      "items": [
+        {
+          "headline": "Brief item one",
+          "body": "Short summary of the first brief item.",
+          "words": 7,
+          "target": 42
+        }
+      ],
+      "budget": null,
+      "missing": []
+    }
+  }
+}
+```

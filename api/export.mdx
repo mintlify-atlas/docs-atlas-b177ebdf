@@ -1,0 +1,77 @@
+---
+title: "Export pages"
+description: "Render a page to PNG or PDF, or export the full edition as a merged PDF."
+---
+
+<Warning>
+  Export requires the dev server to be running. The first export may be slow as Playwright launches a Chromium instance.
+</Warning>
+
+## GET /api/export
+
+Exports a single page as a PNG image or a PDF file.
+
+### How it works
+
+The export endpoint uses Playwright to launch a headless Chromium browser at a **2200 × 3600 px** viewport. It navigates to `/print/:edition/:page`, waits for `networkidle`, waits for `document.fonts.ready`, then applies an additional 1200 ms delay to ensure shaders and images are fully rendered.
+
+- **PNG**: captures a screenshot of the `.np-page` element.
+- **PDF**: uses Playwright's `page.pdf()` at 2200 × 3600 px with no margins and `printBackground: true`.
+
+Both formats are returned as binary with `Content-Disposition: attachment`.
+
+### Query parameters
+
+<ParamField query="edition" type="string" required>
+  Edition number (e.g. `"47"`).
+</ParamField>
+
+<ParamField query="page" type="string" required>
+  Two-digit page number (e.g. `"01"`).
+</ParamField>
+
+<ParamField query="format" type="string" required>
+  Output format: `"png"` or `"pdf"`.
+</ParamField>
+
+### Response
+
+| Format | Content-Type | Notes |
+|--------|-------------|-------|
+| `png` | `image/png` | Screenshot of the `.np-page` element |
+| `pdf` | `application/pdf` | 2200 × 3600 px, no margins |
+
+---
+
+## GET /api/export-all
+
+Exports all six pages of an edition and merges them into a single PDF using `pdf-lib`.
+
+<Note>
+  PDF All merges all 6 pages into a single PDF using pdf-lib. Pages without content will still be included.
+</Note>
+
+### Query parameters
+
+<ParamField query="edition" type="string" required>
+  Edition number (e.g. `"47"`).
+</ParamField>
+
+### Response
+
+Returns `application/pdf` binary. The `Content-Disposition` header is set to `attachment` with a filename of `sa-news-{edition}-all.pdf`.
+
+---
+
+## Examples
+
+```bash
+# PNG export
+curl "http://localhost:3002/api/export?edition=47&page=01&format=png" -o page01.png
+
+# PDF export (single page)
+curl "http://localhost:3002/api/export?edition=47&page=01&format=pdf" -o page01.pdf
+
+# PDF export (all pages)
+curl "http://localhost:3002/api/export-all?edition=47" -o edition-47.pdf
+```

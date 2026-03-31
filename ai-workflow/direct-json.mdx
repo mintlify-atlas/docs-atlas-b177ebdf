@@ -1,0 +1,135 @@
+---
+title: "Direct JSON generation"
+description: "Generate a complete edition JSON in one AI prompt, then validate each slot before loading."
+---
+
+The direct JSON approach asks the model to produce a complete, valid `Edition` object in a single prompt. This is faster to set up than the API-driven workflow but requires a validation pass afterward to catch overflow before the layout engine clips content silently.
+
+<Tip>
+  The API-driven workflow is more reliable — it validates word counts against actual slot capacity and writes directly to the edition JSON. Use direct JSON generation for quick prototypes or when you want to review the full edition structure before committing it.
+</Tip>
+
+A reference prompt is available at `docs/generate-edition-prompt.md` in the project repository.
+
+---
+
+## What to give the model
+
+Provide all four of the following in your prompt:
+
+1. **The `Edition` TypeScript type** — copy the full contents of `src/lib/types.ts`. This gives the model the exact shape for every page, story, and widget.
+
+2. **The slot word targets table** — so the model knows how long each body field should be.
+
+3. **Your article summaries or raw source material** — one item per story slot, labelled with the target page and slot key.
+
+4. **The output instruction** — tell the model to produce valid JSON matching the `Edition` type, with paragraphs in `body` fields separated by `\n\n`.
+
+### Example prompt structure
+
+```
+You are generating a newspaper edition JSON for SA News.
+
+## TypeScript types
+<paste full contents of src/lib/types.ts>
+
+## Word count targets
+lead:              750 words  (~4,500 chars)
+story-3col:        320 words  (~1,900 chars)
+story-2col:        140 words  (~840 chars)
+story-4col:        550 words  (~3,300 chars)
+story-3col-tall:   670 words  (~4,000 chars)
+story-3col-mid:    295 words  (~1,770 chars)
+story-4col-tall:  1700 words  (~10,200 chars)
+editorial:        1850 words  (~11,100 chars)
+in-brief item:     140 words  (~840 chars)
+
+## Byline format
+SA News Bureau / City, Month DD
+
+## Source material
+[P01 lead] <paste article summary or raw text>
+[P01 story2] <paste article summary or raw text>
+...
+
+## Output
+Produce a single valid JSON object matching the Edition TypeScript type.
+- All body fields: paragraphs separated by \n\n
+- All word counts within ±5% of the slot target
+- edition: <N>, date: "YYYY-MM-DD", day: "<Weekday>", region: "Goa"
+```
+
+---
+
+## Word count targets
+
+Body text must stay within **±5%** of the slot target. The layout engine clips overflow silently at render time.
+
+| Slot type | Word target | Approx. chars |
+|-----------|-------------|---------------|
+| `lead` | 750 | ~4,500 |
+| `story-3col` | 320 | ~1,900 |
+| `story-2col` | 140 | ~840 |
+| `story-4col` | 550 | ~3,300 |
+| `story-3col-tall` | 670 | ~4,000 |
+| `story-3col-mid` | 295 | ~1,770 |
+| `story-4col-tall` | 1,700 | ~10,200 |
+| `editorial` | 1,850 | ~11,100 |
+| `in-brief` item | 140 | ~840 |
+
+---
+
+## Iterating on generated content
+
+After the model returns JSON, validate every `body` field against the `/api/validate` endpoint before loading the edition.
+
+### Validate a single body field
+
+```bash
+curl -s "http://localhost:3002/api/validate?text=Your+article+body+text+here&slotType=lead"
+```
+
+Pass the body text as the `text` query parameter and the slot type as `slotType`. URL-encode the text if it contains spaces or special characters.
+
+### Validate response
+
+```json
+{
+  "fits": true,
+  "currentWords": 748,
+  "targetWords": 750,
+  "needed": 2,
+  "overflow": ""
+}
+```
+
+| Field | Meaning |
+|-------|---------|
+| `fits` | `true` if the body is within the slot's word budget |
+| `currentWords` | Word count of the submitted body |
+| `targetWords` | The slot's word target from `SLOT_WORD_TARGETS` |
+| `needed` | Words to add (positive) or remove (negative) to hit the target |
+| `overflow` | The clipped portion of the text if it exceeds the slot capacity |
+
+### Iteration loop
+
+Repeat the validate → trim/expand cycle for each slot until `fits: true` across all of them:
+
+<Steps>
+  <Step title="Generate JSON">
+    Run your prompt and save the model output as `data/edition-<N>.json`.
+  </Step>
+
+  <Step title="Validate each body field">
+    For every story slot in the JSON, call `GET /api/validate` with the body text and the correct `slotType`. Collect any slots where `fits` is `false`.
+  </Step>
+
+  <Step title="Trim or expand">
+    - `needed` is **positive**: the body is short — ask the model to expand that slot by `needed` words.
+    - `needed` is **negative**: the body overflows — cut the last paragraph or ask the model to trim.
+  </Step>
+
+  <Step title="Repeat until all slots pass">
+    Once every slot returns `"fits": true`, load the edition at `http://localhost:3002/edition/<N>` and inspect the layout.
+  </Step>
+</Steps>

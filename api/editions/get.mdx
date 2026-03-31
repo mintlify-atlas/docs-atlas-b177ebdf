@@ -1,0 +1,105 @@
+---
+title: "Get edition"
+description: "Returns metadata and per-page fill statistics for a single edition."
+---
+
+Returns the edition's metadata together with a breakdown of slot fill status for
+each of its six pages.
+
+## Request
+
+```bash
+curl -s http://localhost:3002/api/editions/47
+```
+
+### Path parameters
+
+<ParamField path="id" type="number" required>
+  Edition number (e.g. `47`).
+</ParamField>
+
+## Response
+
+### 200 — OK
+
+```json
+{
+  "id": 47,
+  "date": "2026-03-29",
+  "day": "Sunday",
+  "region": "Goa",
+  "pages": {
+    "01": {
+      "label": "Front Page",
+      "slots": 3,
+      "filled": 3,
+      "pct": 100
+    },
+    "02": {
+      "label": "National",
+      "slots": 4,
+      "filled": 2,
+      "pct": 50
+    }
+  }
+}
+```
+
+### Response fields
+
+<ResponseField name="id" type="number">
+  Edition number.
+</ResponseField>
+
+<ResponseField name="date" type="string">
+  Publication date in `YYYY-MM-DD` format.
+</ResponseField>
+
+<ResponseField name="day" type="string">
+  Day of the week (e.g. `"Sunday"`).
+</ResponseField>
+
+<ResponseField name="region" type="string">
+  Publication region (e.g. `"Goa"`).
+</ResponseField>
+
+<ResponseField name="pages" type="object">
+  Object keyed by zero-padded page number (`"01"`–`"06"`). Each value describes the
+  fill status of that page.
+
+  <Expandable title="page properties">
+    <ResponseField name="label" type="string">
+      Human-readable page name. The mapping is:
+
+      | Key    | Label            |
+      | ------ | ---------------- |
+      | `"01"` | Front Page       |
+      | `"02"` | National         |
+      | `"03"` | Global           |
+      | `"04"` | Business & Tech  |
+      | `"05"` | Editorial        |
+      | `"06"` | Interview        |
+    </ResponseField>
+
+    <ResponseField name="slots" type="number">
+      Total number of fillable article slots on this page. Widget slots and slots
+      without a matching element ID are excluded from the count.
+    </ResponseField>
+
+    <ResponseField name="filled" type="number">
+      Number of slots whose body word count is at or above 90% of the calculated
+      word budget for that slot.
+    </ResponseField>
+
+    <ResponseField name="pct" type="number">
+      Fill percentage from 0 to 100, calculated as `round(filled / slots * 100)`.
+      Returns `0` when `slots` is `0`.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Error responses
+
+| Status | Condition |
+| ------ | --------- |
+| `404`  | No edition file found for the given `id`. |

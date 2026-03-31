@@ -1,0 +1,54 @@
+---
+title: "List editions"
+description: "Returns a summary of all editions, including their fill percentage."
+---
+
+Retrieve all editions available on disk. Each item in the response includes the overall fill percentage (`pct`), calculated as the average fill percentage across all pages in the edition.
+
+## Request
+
+```bash
+curl -s http://localhost:3002/api/editions
+```
+
+No query parameters or request body.
+
+## Response
+
+Returns a JSON array of edition summary objects, sorted by file name.
+
+```json
+[
+  {
+    "id": 47,
+    "date": "2026-03-29",
+    "day": "Sunday",
+    "region": "Goa",
+    "pct": 85
+  }
+]
+```
+
+### Response fields
+
+<ResponseField name="id" type="number">
+  Edition number. Matches the numeric suffix in the edition's file name (`edition-{id}.json`).
+</ResponseField>
+
+<ResponseField name="date" type="string">
+  Publication date in `YYYY-MM-DD` format.
+</ResponseField>
+
+<ResponseField name="day" type="string">
+  Day of the week (e.g. `"Sunday"`).
+</ResponseField>
+
+<ResponseField name="region" type="string">
+  Publication region (e.g. `"Goa"`).
+</ResponseField>
+
+<ResponseField name="pct" type="number">
+  Overall fill percentage from 0 to 100. Computed as the average of per-page fill
+  percentages, where each page's percentage is the share of slots whose word count
+  is at or above 90% of the target budget.
+</ResponseField>

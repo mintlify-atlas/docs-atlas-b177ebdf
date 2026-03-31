@@ -1,0 +1,57 @@
+---
+title: "AI content workflow"
+description: "Two approaches to AI-assisted content creation for SA News editions."
+---
+
+There are two ways to populate an edition with AI-generated content. Both rely on the same slot structure and word count targets, but differ in how content is validated and written to disk.
+
+<CardGroup cols={2}>
+  <Card title="API-driven workflow" icon="plug" href="/ai-workflow/api-driven">
+    **Recommended.** Fill slots page by page with validated word counts. The API measures actual slot capacity from the rendered canvas and rejects overflow before it reaches the layout engine.
+  </Card>
+  <Card title="Direct JSON generation" icon="code" href="/ai-workflow/direct-json">
+    Generate a full edition JSON in one shot from a single prompt, then validate each body field with `/api/validate` before loading.
+  </Card>
+</CardGroup>
+
+---
+
+## Word count guidance
+
+Body text must stay within **±5%** of the slot target. The layout engine silently clips any overflow at render time — content that exceeds the measured column height is never shown.
+
+<Warning>
+  These are approximate targets. Use `GET /api/editions/:id/pages/:page/budget` to get the exact word budget based on actual element dimensions on the canvas.
+</Warning>
+
+The targets below come directly from `SLOT_WORD_TARGETS` in `src/lib/types.ts` and are used by the `/api/validate` endpoint:
+
+| Slot type | Columns | Word target | Approx. chars |
+|-----------|---------|-------------|---------------|
+| `lead` | 5 | 750 | ~4,500 |
+| `story-3col` | 3 | 320 | ~1,900 |
+| `story-2col` | 2 | 140 | ~840 |
+| `story-4col` | 4 | 550 | ~3,300 |
+| `story-3col-tall` | 3 | 670 | ~4,000 |
+| `story-3col-mid` | 3 | 295 | ~1,770 |
+| `story-4col-tall` | 4 | 1,700 | ~10,200 |
+| `editorial` | 4 | 1,850 | ~11,100 |
+| `in-brief` item | — | 140 | ~840 |
+
+### Why targets are approximate
+
+Pretext measures text at runtime using the browser's font engine. Actual column word capacity is computed from measured DOM heights — headline size, subheadline length, byline, and image dimensions are all measured from the live layout before text is packed. Changing a headline or adding an image shifts the available body area, so the same slot can absorb slightly more or fewer words depending on content.
+
+The `/api/validate` endpoint and `/api/editions/:id/pages/:page/budget` route run against the live canvas, so they return exact figures for the current headline and image configuration.
+
+---
+
+## Byline format
+
+All bylines follow this format:
+
+```
+SA News Bureau / City, Month DD
+```
+
+Example: `SA News Bureau / New Delhi, March 30`

@@ -1,0 +1,234 @@
+---
+title: "Page layouts"
+description: "All six page templates — slots, widgets, and TypeScript interfaces for each layout."
+---
+
+The newspaper engine ships with six fixed-template page layouts. Each page has named slots that accept `Story` objects or widget types. Slot positions, column spans, and heights are hard-coded per template.
+
+## Layout overview
+
+| Page | Name | Key slots |
+|------|------|-----------|
+| 01 | Front Page | `lead` (5-col), `story2` (3-col), `story3` (2-col), `inBrief`, `teasers`, `thoughtOfDay` |
+| 02 | National | `story1` (image-story), `story2`–`story3` (3-col), `story4` (4-col), `story5` (3-col-tall) |
+| 03 | Global | Same layout as Page 02 |
+| 04 | Business & Tech | `story1`–`story2` (3-col-mid), `story3`–`story4` (3-col), `story5` (4-col-tall) |
+| 05 | Editorial | `editorial` (4-col, ~1850 words), `kabirVaani`, `geetaSaar`, `weekInHistory` |
+| 06 | Interview | `interview` (4-col-tall, ~1700 words), `thisWeekOnX`, `transformation` |
+
+---
+
+## Page 01 — Front Page
+
+The front page is the only required page. It combines three story slots with three widget areas.
+
+```typescript
+export interface Page01 {
+  thoughtOfDay: { text: string; source: string };
+  teasers: { headline: string; page: string }[];  // 4 teasers
+  inBrief: InBriefWidget;
+  lead: Story;    // slotType: "lead" — 5 columns, ~750 words
+  story2: Story;  // slotType: "story-3col" — 3 columns, ~320 words
+  story3: Story;  // slotType: "story-2col" — 2 columns, ~140 words
+}
+```
+
+**Slots and widgets:**
+
+| Key | Type | Description |
+|-----|------|-------------|
+| `lead` | `Story` | Main story — spans 5 columns, ~750 words |
+| `story2` | `Story` | Secondary story — 3 columns, ~320 words |
+| `story3` | `Story` | Sidebar story — 2 columns, ~140 words |
+| `inBrief` | `InBriefWidget` | Four short news items, ~140 words each |
+| `teasers` | `{ headline, page }[]` | Four page-reference teasers shown in the header strip |
+| `thoughtOfDay` | `{ text, source }` | Single quote displayed in a fixed panel |
+
+---
+
+## Page 02 — National
+
+```typescript
+export interface Page02 {
+  story1: Story;  // slotType: "image-story" — headline + image only
+  story2: Story;  // slotType: "story-3col" — ~320 words
+  story3: Story;  // slotType: "story-3col" — ~320 words
+  story4: Story;  // slotType: "story-4col" — ~550 words
+  story5: Story;  // slotType: "story-3col-tall" — ~670 words
+}
+```
+
+**Slots:**
+
+| Key | Slot type | Description |
+|-----|-----------|-------------|
+| `story1` | `image-story` | Dominant visual — image fills the full story frame, no body text |
+| `story2` | `story-3col` | 3-column story, ~320 words |
+| `story3` | `story-3col` | 3-column story, ~320 words |
+| `story4` | `story-4col` | 4-column story, ~550 words |
+| `story5` | `story-3col-tall` | Tall 3-column story, ~670 words |
+
+---
+
+## Page 03 — Global
+
+Page 03 uses an identical layout to Page 02. The `Page03` type is an alias:
+
+```typescript
+export type Page03 = Page02;  // same layout, global news
+```
+
+All slot types and word targets are the same as Page 02. Fill it with international content.
+
+---
+
+## Page 04 — Business & Tech
+
+```typescript
+export interface Page04 {
+  story1: Story;  // slotType: "story-3col-mid" — ~295 words
+  story2: Story;  // slotType: "story-3col-mid" — ~295 words
+  story3: Story;  // slotType: "story-3col" — ~320 words
+  story4: Story;  // slotType: "story-3col" — ~320 words
+  story5: Story;  // slotType: "story-4col-tall" — ~1700 words
+}
+```
+
+**Slots:**
+
+| Key | Slot type | Description |
+|-----|-----------|-------------|
+| `story1` | `story-3col-mid` | Mid-height 3-column story, ~295 words |
+| `story2` | `story-3col-mid` | Mid-height 3-column story, ~295 words |
+| `story3` | `story-3col` | 3-column story, ~320 words |
+| `story4` | `story-3col` | 3-column story, ~320 words |
+| `story5` | `story-4col-tall` | Full-height 4-column story, ~1700 words |
+
+<Info>
+`story-3col-mid` is slightly shorter than a standard `story-3col` (295 vs 320 word target). It is only used on Page 04 for `story1` and `story2`.
+</Info>
+
+---
+
+## Page 05 — Editorial
+
+```typescript
+export interface Page05 {
+  editorial: Story;               // slotType: "editorial" — 4-col, ~1850 words
+  kabirVaani: KabirVaaniWidget;
+  geetaSaar: GeetaSaarWidget;
+  weekInHistory: WeekInHistoryWidget;
+}
+```
+
+**Slots and widgets:**
+
+| Key | Type | Description |
+|-----|------|-------------|
+| `editorial` | `Story` | Main editorial — 4 columns, ~1850 words |
+| `kabirVaani` | `KabirVaaniWidget` | Kabir doha with meaning and source |
+| `geetaSaar` | `GeetaSaarWidget` | Bhagavad Gita verse with chapter and meaning |
+| `weekInHistory` | `WeekInHistoryWidget` | List of historical events keyed by year |
+
+---
+
+## Page 06 — Interview / Feature
+
+```typescript
+export interface Page06 {
+  interview: Story;                       // slotType: "story-4col-tall" — ~1700 words
+  thisWeekOnX: ThisWeekOnXWidget;
+  transformation: TransformationStoryWidget;
+}
+```
+
+**Slots and widgets:**
+
+| Key | Type | Description |
+|-----|------|-------------|
+| `interview` | `Story` | Long-form interview or feature — 4 columns tall, ~1700 words |
+| `thisWeekOnX` | `ThisWeekOnXWidget` | Curated social media posts: handle, tweet text, like count |
+| `transformation` | `TransformationStoryWidget` | Personal transformation story with headline, body, optional image, name, and location |
+
+---
+
+## Widget reference
+
+### InBriefWidget
+
+Four short news items displayed as a digest column on the front page.
+
+```typescript
+export interface InBriefWidget {
+  type: "in-brief";
+  items: InBriefItem[];  // 4 items recommended, ~140 words each
+}
+
+export interface InBriefItem {
+  headline: string;
+  body: string;  // ~140 words
+}
+```
+
+### KabirVaaniWidget
+
+A Kabir doha (couplet) displayed in a decorative panel on Page 05.
+
+```typescript
+export interface KabirVaaniWidget {
+  type: "kabir-vaani";
+  doha: string;     // the couplet in original language
+  meaning: string;
+  source: string;
+}
+```
+
+### GeetaSaarWidget
+
+A Bhagavad Gita verse displayed alongside the editorial.
+
+```typescript
+export interface GeetaSaarWidget {
+  type: "geeta-saar";
+  verse: string;
+  chapter: string;
+  meaning: string;
+}
+```
+
+### WeekInHistoryWidget
+
+A list of notable historical events, one per year.
+
+```typescript
+export interface WeekInHistoryWidget {
+  type: "week-in-history";
+  items: { year: string; event: string }[];
+}
+```
+
+### TransformationStoryWidget
+
+A personal transformation narrative on Page 06, with an optional portrait image.
+
+```typescript
+export interface TransformationStoryWidget {
+  type: "transformation";
+  headline: string;
+  body: string;
+  image?: ArticleImage | null;
+  name: string;
+  location: string;
+}
+```
+
+### ThisWeekOnXWidget
+
+Curated posts from X (Twitter), displayed as a widget column on Page 06.
+
+```typescript
+export interface ThisWeekOnXWidget {
+  type: "this-week-on-x";
+  items: { handle: string; tweet: string; likes: number }[];
+}
+```

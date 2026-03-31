@@ -1,0 +1,107 @@
+{
+  "projectType": "saas",
+  "projectName": "Newspaper Designer",
+  "projectDescription": "A web-based newspaper layout engine that flows justified text across columns to the pixel, supporting multi-page template-based edition design with AI-assisted content generation and PDF/PNG export.",
+  "theme": "willow",
+  "primaryColor": "#1a1a1a",
+  "lightColor": "#f5f0e8",
+  "darkColor": "#1a1a1a",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "how-it-works"
+            ]
+          },
+          {
+            "group": "Edition & Content",
+            "pages": [
+              "data-format",
+              "page-layouts",
+              "slot-types",
+              "images-and-shaders"
+            ]
+          },
+          {
+            "group": "AI Content Workflow",
+            "pages": [
+              "ai-workflow/overview",
+              "ai-workflow/api-driven",
+              "ai-workflow/direct-json"
+            ]
+          },
+          {
+            "group": "Export",
+            "pages": [
+              "export"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Editions",
+            "pages": [
+              "api/editions/list",
+              "api/editions/create",
+              "api/editions/get"
+            ]
+          },
+          {
+            "group": "Pages & Slots",
+            "pages": [
+              "api/pages/get",
+              "api/pages/fill",
+              "api/pages/budget"
+            ]
+          },
+          {
+            "group": "Utilities",
+            "pages": [
+              "api/validate",
+              "api/export",
+              "api/images"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Pixel-perfect justified text flow across fixed 12-column grid using @chenglou/pretext",
+    "6-page newspaper template layouts with named story slots (lead, editorial, interview, etc.)",
+    "Image shader effects: dither, halftone, and grain for print-authentic rendering",
+    "REST API for programmatic edition creation, slot filling, and word budget validation",
+    "AI-assisted content generation workflow with per-slot word budget enforcement",
+    "Export to PNG and PDF (single page or full edition) via Playwright-rendered browser capture",
+    "Runtime word capacity measurement from actual DOM font metrics",
+    "In-browser visual editor with live layout preview"
+  ],
+  "publicApiSurface": [
+    "GET /api/editions",
+    "POST /api/editions",
+    "GET /api/editions/:id",
+    "GET /api/editions/:id/pages/:page",
+    "POST /api/editions/:id/pages/:page",
+    "GET /api/editions/:id/pages/:page/budget",
+    "GET /api/validate?text=&slotType=&font=",
+    "GET /api/export?edition=&page=&format=",
+    "GET /api/export-all?edition=",
+    "POST /api/upload-image?filename=",
+    "GET /api/local-image?file=",
+    "splitTextAcrossColumns(body, columnConfigs, font, lineHeight)",
+    "splitTextWithImageInset(body, columnConfigs, image, font, lineHeight)",
+    "measureSlotCapacity(columnConfigs, font, lineHeight)",
+    "validateSlot(body, columnConfigs, targetWords, font, lineHeight)",
+    "countWords(text)",
+    "ensureFontsLoaded()"
+  ]
+}

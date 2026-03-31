@@ -1,0 +1,124 @@
+---
+title: "Export"
+description: "Export pages and full editions as PNG images or PDFs using the in-browser toolbar or the export API."
+---
+
+Three export options are available from the toolbar in the bottom-right corner of every edition page. You can export the current page as a PNG image, a single-page PDF, or a combined PDF of all six pages in the edition.
+
+## Export buttons
+
+| Button | Output |
+|--------|--------|
+| **PNG** | Current page as image |
+| **PDF** | Current page as PDF |
+| **PDF All** | Full edition, all pages, single PDF |
+
+## How it works
+
+All exports are driven by Playwright (Chromium) running server-side inside the Vite dev server. When you trigger an export, the server opens a headless browser, navigates to the print view of the requested page, waits for fonts to load and the network to go idle, then captures the output.
+
+- **PNG**: Screenshots the `.np-page` element at its rendered size.
+- **PDF (single page)**: Uses Playwright's `pdf()` method with `printBackground: true` and zero margins, producing a pixel-exact PDF.
+- **PDF All**: Captures each page as a separate PDF, then merges all six into a single file using `pdf-lib`.
+
+### Page dimensions
+
+Every export is captured at **2200 × 3600 px**, which corresponds to an A2 sheet at 72 dpi — appropriate for high-quality print output.
+
+---
+
+## Exporting
+
+<Tabs>
+  <Tab title="Toolbar (browser)">
+
+Open an edition in the browser at `http://localhost:3002/edition/<id>`, then use the toolbar buttons in the bottom-right corner.
+
+1. Navigate to the page you want to export.
+2. Click **PNG**, **PDF**, or **PDF All**.
+3. The browser downloads the file automatically.
+
+<Note>
+  "PDF All" always exports all six pages regardless of which page you are currently viewing.
+</Note>
+
+  </Tab>
+  <Tab title="API (curl)">
+
+The dev server exposes two export endpoints you can call directly.
+
+**PNG — current page as image**
+
+```bash
+curl "http://localhost:3002/api/export?edition=47&page=01&format=png" \
+  -o page01.png
+```
+
+**PDF — single page**
+
+```bash
+curl "http://localhost:3002/api/export?edition=47&page=01&format=pdf" \
+  -o page01.pdf
+```
+
+**PDF — all pages**
+
+```bash
+curl "http://localhost:3002/api/export-all?edition=47" \
+  -o edition-47-all.pdf
+```
+
+  </Tab>
+</Tabs>
+
+---
+
+## API reference
+
+### `GET /api/export`
+
+Exports a single page as PNG or PDF.
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `edition` | string | Edition number (e.g. `47`) |
+| `page` | string | Two-digit page number (e.g. `01`) |
+| `format` | string | `png` or `pdf` |
+
+Returns the file as a binary download with the appropriate `Content-Type` header (`image/png` or `application/pdf`).
+
+### `GET /api/export-all`
+
+Exports all pages of an edition as a single merged PDF.
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `edition` | string | Edition number (e.g. `47`) |
+
+Returns a single PDF containing all six pages in order.
+
+---
+
+## Script-based export
+
+You can also trigger exports from the command line using the included scripts:
+
+```bash
+# Export a single page
+bun run export
+
+# Export all pages
+bun run export:all
+```
+
+Both commands run `scripts/export.ts`, which calls the export API endpoints and writes the output files to disk.
+
+---
+
+<Note>
+  Export triggers a Playwright browser launch. The first export may take a few seconds as Chromium starts. Fonts must be loaded and the page must reach `networkidle` state before capture begins.
+</Note>
+
+<Warning>
+  The dev server must be running for the export API to work. Exports require the Playwright Chromium browser — it is installed as a devDependency.
+</Warning>

@@ -1,0 +1,117 @@
+---
+title: "Data format"
+description: "Structure of edition JSON files — the Edition type, Story interface, and image fields."
+---
+
+Each edition is a single JSON file in the `data/` directory. Files follow the naming convention `edition-{N}.json` (e.g. `data/edition-47.json`).
+
+## Edition
+
+The top-level object matches the `Edition` TypeScript interface:
+
+```typescript
+{
+  edition: number,       // edition number
+  date: "YYYY-MM-DD",
+  day: "Sunday",
+  region: "Goa",
+  pages: {
+    "01": Page01,
+    "02"?: Page02,       // optional
+    "03"?: Page03,       // optional
+    "04"?: Page04,       // optional
+    "05"?: Page05,       // optional
+    "06"?: Page06        // optional
+  }
+}
+```
+
+<Note>
+Pages `"02"` through `"06"` are optional — only `"01"` (the front page) is required. The renderer skips missing pages silently.
+</Note>
+
+### TypeScript definition
+
+```typescript
+export interface Edition {
+  edition: number;
+  date: string;    // YYYY-MM-DD
+  day: string;     // "Sunday"
+  region: string;  // "Goa"
+  pages: {
+    "01": Page01;
+    "02"?: Page02;
+    "03"?: Page03;
+    "04"?: Page04;
+    "05"?: Page05;
+    "06"?: Page06;
+  };
+}
+```
+
+---
+
+## Story
+
+Every story slot — across all six pages — uses the same `Story` interface:
+
+```typescript
+export interface Story {
+  slotType: SlotType;     // determines column count and height
+  section: string;        // category label rendered as badge, e.g. "WORLD"
+  headline: string;
+  subheadline?: string;   // optional deck text
+  byline: string;         // "Bureau Name / City, Month DD"
+  body: string;           // raw article text — paragraphs separated by \n\n
+  image?: ArticleImage | null;
+}
+```
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `slotType` | Yes | Controls column span and height; see [Slot types](/slot-types) |
+| `section` | Yes | Category badge rendered above the headline, e.g. `"WORLD"` or `"POLITICS"` |
+| `headline` | Yes | Primary article headline |
+| `subheadline` | No | Deck/standfirst text displayed below the headline |
+| `byline` | Yes | Attribution line, e.g. `"SA News Bureau / Fazilka, March 22"` |
+| `body` | Yes | Full article text; paragraphs separated by `\n\n`. Pretext measures and flows this at render time |
+| `image` | No | Optional image block; see [ArticleImage](#articleimage) below |
+
+---
+
+## ArticleImage
+
+Images are embedded as an object on the story's `image` field:
+
+```typescript
+export interface ArticleImage {
+  url: string;                  // absolute URL or public/ path
+  caption: string;
+  credit: string;
+  shaderEffect: ShaderEffect;   // "dither" | "halftone" | "grain" | null
+}
+```
+
+| Field | Description |
+|-------|-------------|
+| `url` | Path to the image file. Store images in `data/images/` and reference as `"/data/images/filename.jpg"` |
+| `caption` | Caption text rendered below the image |
+| `credit` | Photo credit (e.g. `"Reuters"`) |
+| `shaderEffect` | Post-processing shader applied to the image at render time; see [Images & shaders](/images-and-shaders) |
+
+---
+
+## ShaderEffect
+
+```typescript
+export type ShaderEffect = "dither" | "halftone" | "grain" | null;
+```
+
+| Value | Effect |
+|-------|--------|
+| `"dither"` | Ordered dithering — reduces image to a limited palette |
+| `"halftone"` | Halftone dot pattern — simulates classic newspaper print |
+| `"grain"` | Film grain noise overlay — documentary / photojournalism feel |
+| `null` | No effect; plain image |
+
+See [Images & shaders](/images-and-shaders) for full documentation and examples.

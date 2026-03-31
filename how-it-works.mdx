@@ -1,0 +1,141 @@
+---
+title: "How it works"
+description: "The page grid, text layout engine, and runtime word capacity measurement explained."
+---
+
+## Page grid
+
+Each page is **2200×3600px**, divided into a 12-column × 16-row skeleton grid. All positioning is derived from two constants defined in `src/lib/pretext.ts`:
+
+```typescript
+// Page grid constants (2200×3600 page)
+export const PAGE = {
+  width: 2200,
+  height: 3600,
+  padding: 20, // uniform padding on all 4 sides
+} as const;
+
+export const GRID = {
+  // Inner container: 2160 × 3560
+  contentWidth: PAGE.width - PAGE.padding * 2,   // 2160px
+  contentHeight: PAGE.height - PAGE.padding * 2, // 3560px
+  cols: 12,
+  rows: 16,
+  colGap: 20, // gutter between text columns (used by Pretext, not the skeleton grid)
+} as const;
+
+// Skeleton grid unit (no gutters — pure equal division)
+export const COL_W = GRID.contentWidth / GRID.cols;   // 180px
+export const ROW_H = GRID.contentHeight / GRID.rows;  // 222.5px
+```
+
+### Grid dimensions at a glance
+
+| Measurement | Value |
+|---|---|
+| Page size | 2200×3600px |
+| Inner content area | 2160×3560px |
+| Column unit (`COL_W`) | 180px |
+| Row unit (`ROW_H`) | 222.5px |
+| Column gutter (`colGap`) | 20px |
+| Skeleton columns | 12 |
+| Skeleton rows | 16 |
+
+The skeleton grid has no gutters — `COL_W` is a pure equal division of `contentWidth`. The 20px `colGap` is only used by Pretext when computing the width available for text within a multi-column story slot.
+
+## Text layout with Pretext
+
+Body text is laid out by [`@chenglou/pretext`](https://github.com/chenglou/pretext), a browser-native text layout engine. Pretext measures fonts through the browser's font engine and packs lines into columns at the pixel level — no approximations.
+
+The core function is `splitTextAcrossColumns` in `src/lib/pretext.ts`:
+
+```typescript
+/**
+ * Split article body text across multiple columns.
+ * Each column has a defined width and available height.
+ * Col 1 height is reduced by the byline block.
+ */
+export function splitTextAcrossColumns(
+  body: string,
+  columnConfigs: ColumnConfig[],
+  font: string = BODY_FONT,
+  lineHeight: number = LINE_HEIGHT,
+): ColumnSplit
+```
+
+Each `ColumnConfig` carries a `width` and a `height` — the available text area for that column. Column 1 always has its height reduced by `BYLINE_HEIGHT` (85px) to reserve space for the byline block.
+
+Before `splitTextAcrossColumns` runs, the layout component measures:
+
+- Headline rendered height
+- Subheadline rendered height (if present)
+- Byline block height (fixed at 85px)
+- Image dimensions (if present)
+
+These measurements come directly from the DOM. The available text height for each column is computed from the remaining space after subtracting those elements.
+
+<Info>
+  Column word capacities are computed from actual rendered heights — change a headline or image and the text flow adjusts automatically.
+</Info>
+
+### Font loading
+
+Pretext requires fonts to be loaded before measuring. The `ensureFontsLoaded` function waits for both the regular and bold variants of Newsreader (the body font) before any layout runs:
+
+```typescript
+export const BODY_FONT = "20px Newsreader";
+export const LINE_HEIGHT = 40; // px — empirically calibrated
+
+export async function ensureFontsLoaded(): Promise<void> {
+  await Promise.all([
+    document.fonts.load(BODY_FONT),
+    document.fonts.load(`700 ${BODY_FONT}`),
+  ]);
+}
+```
+
+## Runtime capacity measurement vs static word targets
+
+`src/lib/types.ts` defines `SLOT_WORD_TARGETS` — approximate word counts per slot type used by the validation API as reference targets:
+
+```typescript
+export const SLOT_WORD_TARGETS: Record<SlotType, number> = {
+  lead: 750,
+  "story-3col": 320,
+  "story-2col": 140,
+  "story-4col": 550,
+  "story-3col-tall": 670,
+  "story-3col-mid": 295,
+  "story-4col-tall": 1700,
+  "image-story": 0,
+  editorial: 1850,
+};
+```
+
+These are starting-point guidelines. The actual capacity of any slot depends on the rendered heights of its headline, subheadline, byline, and image — all of which vary at runtime.
+
+`measureSlotCapacity` in `src/lib/pretext.ts` computes the true capacity by filling a column layout with a synthetic word stream and counting how many words fit:
+
+```typescript
+/**
+ * Measure the actual word capacity of a column layout at runtime.
+ * Fills columns with a synthetic word stream and counts how many fit.
+ * Call after fonts are loaded (ensureFontsLoaded).
+ *
+ * Use this instead of static SLOT_WORD_TARGETS when you need accurate counts
+ * at the actual rendered font metrics.
+ */
+export function measureSlotCapacity(
+  columnConfigs: ColumnConfig[],
+  font: string = BODY_FONT,
+  lineHeight: number = LINE_HEIGHT,
+): number
+```
+
+The `/api/validate` endpoint uses this to return exact fit status and overflow for a given body string.
+
+## Overflow behavior
+
+If body text is longer than the measured column capacity, overflow is **silently clipped** at render time. No error is thrown and no visual indicator is shown. The `ColumnSplit` returned by `splitTextAcrossColumns` includes an `overflow` field containing the clipped text — the validate endpoint exposes this to callers.
+
+Keep body text within ±5% of the slot word target to avoid clipping. Use `POST /api/validate` to check fit before finalizing content.

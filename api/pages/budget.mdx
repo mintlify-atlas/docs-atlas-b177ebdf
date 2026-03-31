@@ -1,0 +1,113 @@
+---
+title: "Get word budgets"
+description: "Fetch compact word count summaries for every slot on a page."
+---
+
+## GET /api/editions/:id/pages/:page/budget
+
+Returns a lightweight summary of word budget status for every slot on a page. Each entry shows the slot's total word capacity, current word count, and fill percentage.
+
+<Tip>
+  Always check the budget endpoint before generating content — the actual capacity may differ from the static `SLOT_WORD_TARGETS` due to image dimensions and headline length.
+</Tip>
+
+This is the recommended first step in the filling workflow. Read the budget, write body text that targets the `total` word count (±15 words), then POST the content with [Fill page slots](/api/pages/fill).
+
+## Path parameters
+
+<ParamField path="id" type="number" required>
+  The edition number (e.g. `47`).
+</ParamField>
+
+<ParamField path="page" type="string" required>
+  Two-digit page number. Valid values: `"01"` through `"06"`.
+</ParamField>
+
+## Response
+
+Returns a `slots` map where each key is a slot key. Article slots return a budget object; widget slots return `null`.
+
+```json
+{
+  "page": "01",
+  "slots": {
+    "lead": {
+      "total": 724,
+      "current": 0,
+      "pct": 0
+    },
+    "story2": {
+      "total": 308,
+      "current": 308,
+      "pct": 100
+    },
+    "story3": {
+      "total": 134,
+      "current": 120,
+      "pct": 87
+    },
+    "inBrief": null
+  }
+}
+```
+
+A `null` value means the slot is a widget (e.g. `inBrief`, `kabirVaani`, `weekInHistory`) with no word budget. Widget slots are filled with structured data rather than free-form body text.
+
+### Budget object fields
+
+<ResponseField name="total" type="number">
+  Total word capacity for this slot, computed from the canvas element's grid position, column count, image dimensions, and headline length.
+</ResponseField>
+
+<ResponseField name="current" type="number">
+  Current word count of the slot's body field.
+</ResponseField>
+
+<ResponseField name="pct" type="number">
+  Fill percentage from 0 to 100 (capped). A slot is considered complete when `pct >= 90`.
+</ResponseField>
+
+## How budgets are computed
+
+The budget is derived from the `elements-data-<id>-<page>.json` file that stores the canvas layout for each page. The server reads the element's grid dimensions (`colSpan`, `rowSpan`), column count, image height, and headline length, then mirrors the same text-flow calculation used by the Article renderer.
+
+<Note>
+  If a page has not been opened in the editor yet, the elements-data file may be empty and budgets will be reported as `0`. In that case, the server falls back to a formula-based approximation using the element's grid size and the current slot content. The approximation is close but may differ slightly from the DOM-measured value that appears after the page is opened.
+</Note>
+
+## Errors
+
+| Status | Condition                                          |
+| ------ | -------------------------------------------------- |
+| `404`  | Edition `id` does not exist                        |
+| `400`  | Page `page` does not exist in the edition          |
+
+## Example
+
+```bash
+curl http://localhost:3002/api/editions/47/pages/01/budget
+```
+
+```json
+{
+  "page": "01",
+  "slots": {
+    "lead": {
+      "total": 724,
+      "current": 0,
+      "pct": 0
+    },
+    "story2": {
+      "total": 308,
+      "current": 308,
+      "pct": 100
+    },
+    "story3": {
+      "total": 134,
+      "current": 120,
+      "pct": 87
+    },
+    "inBrief": null
+  }
+}
+```

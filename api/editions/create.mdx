@@ -1,0 +1,143 @@
+---
+title: "Create edition"
+description: "Creates a new edition with empty slots for all six pages."
+---
+
+Creates a new edition JSON file at `data/edition-{id}.json` and initialises empty
+`elements-data` files for each of the six pages. The edition is pre-populated with
+empty article slots and widget placeholders — no content is written until you post
+to the individual page endpoints.
+
+<Note>
+  Returns 409 if the edition already exists — safe to use as an idempotency check.
+</Note>
+
+## Request
+
+```bash
+curl -s -X POST http://localhost:3002/api/editions \
+  -H "Content-Type: application/json" \
+  -d '{"id": 49, "date": "2026-04-01", "day": "Wednesday", "region": "Goa"}'
+```
+
+### Body parameters
+
+<ParamField body="id" type="number" required>
+  Edition number. Must be unique — a file named `edition-{id}.json` must not
+  already exist in the `data/` directory.
+</ParamField>
+
+<ParamField body="date" type="string" required>
+  Publication date in `YYYY-MM-DD` format (e.g. `"2026-04-01"`).
+</ParamField>
+
+<ParamField body="day" type="string" required>
+  Day of the week (e.g. `"Wednesday"`).
+</ParamField>
+
+<ParamField body="region" type="string">
+  Publication region. Defaults to `"Goa"` if omitted.
+</ParamField>
+
+## Response
+
+### 201 — Created
+
+```json
+{ "ok": true, "id": 49, "date": "2026-04-01" }
+```
+
+### Error responses
+
+| Status | Condition |
+| ------ | --------- |
+| `400`  | Missing one or more required fields (`id`, `date`, `day`), or the request body is not valid JSON. |
+| `409`  | An edition with the given `id` already exists on disk. |
+
+## What gets created
+
+### Edition file — `data/edition-{id}.json`
+
+Each article slot is initialised with the following empty structure:
+
+```json
+{
+  "slotType": "lead",
+  "section": "",
+  "headline": "",
+  "subheadline": "",
+  "byline": "",
+  "body": "",
+  "image": { "url": "", "caption": "", "credit": "" }
+}
+```
+
+The `slotType` value varies per slot (e.g. `"lead"`, `"story-3col"`, `"image-story"`,
+`"editorial"`, `"story-4col-tall"`).
+
+Widget slots use their own shape instead of the article structure above. For example:
+
+```json
+{ "type": "kabir-vaani", "text": "", "source": "" }
+```
+
+The full page structure across all six pages:
+
+```json
+{
+  "edition": 49,
+  "date": "2026-04-01",
+  "day": "Wednesday",
+  "region": "Goa",
+  "pages": {
+    "01": {
+      "thoughtOfDay": { "text": "", "source": "Sant Rampal Ji Maharaj" },
+      "teasers": [],
+      "inBrief": { "type": "in-brief", "items": [] },
+      "lead":   { "slotType": "lead",       "section": "", "headline": "", "subheadline": "", "byline": "", "body": "", "image": { "url": "", "caption": "", "credit": "" } },
+      "story2": { "slotType": "story-3col", "section": "", "headline": "", "subheadline": "", "byline": "", "body": "", "image": { "url": "", "caption": "", "credit": "" } },
+      "story3": { "slotType": "story-2col", "section": "", "headline": "", "subheadline": "", "byline": "", "body": "", "image": { "url": "", "caption": "", "credit": "" } }
+    },
+    "02": {
+      "story1": { "slotType": "image-story",     "..." : "..." },
+      "story2": { "slotType": "story-3col",      "..." : "..." },
+      "story3": { "slotType": "story-3col",      "..." : "..." },
+      "story4": { "slotType": "story-4col",      "..." : "..." },
+      "story5": { "slotType": "story-3col-tall", "..." : "..." }
+    },
+    "03": { "...": "same shape as page 02" },
+    "04": {
+      "story1": { "slotType": "story-3col-mid",  "..." : "..." },
+      "story2": { "slotType": "story-3col-mid",  "..." : "..." },
+      "story3": { "slotType": "story-3col",      "..." : "..." },
+      "story4": { "slotType": "story-3col",      "..." : "..." },
+      "story5": { "slotType": "story-4col-tall", "..." : "..." }
+    },
+    "05": {
+      "editorial":     { "slotType": "editorial", "..." : "..." },
+      "kabirVaani":    { "type": "kabir-vaani",    "text": "", "source": "" },
+      "geetaSaar":     { "type": "geeta-saar",     "text": "", "chapter": "", "verse": "" },
+      "weekInHistory": { "type": "week-in-history", "items": [] }
+    },
+    "06": {
+      "interview":      { "slotType": "story-4col-tall", "..." : "..." },
+      "thisWeekOnX":    { "type": "this-week-on-x", "items": [] },
+      "transformation": { "type": "transformation", "headline": "", "body": "", "image": { "url": "", "caption": "" } }
+    }
+  }
+}
+```
+
+### Elements-data files
+
+One empty elements-data file is also created for each page:
+
+- `data/elements-data-{id}-01.json` → `[]`
+- `data/elements-data-{id}-02.json` → `[]`
+- `data/elements-data-{id}-03.json` → `[]`
+- `data/elements-data-{id}-04.json` → `[]`
+- `data/elements-data-{id}-05.json` → `[]`
+- `data/elements-data-{id}-06.json` → `[]`
+
+These files are populated later when the canvas layout is saved. If a file already
+exists it is left untouched.

@@ -1,97 +1,69 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Newspaper Designer"
+description: "A web-based newspaper layout engine. Justified text flows across columns to the pixel. Multi-page, template-based. Basically InDesign, but in the browser."
 ---
 
-## Setting up
+Newspaper Designer is a browser-based layout engine for producing print-quality newspaper editions. It uses [`@chenglou/pretext`](https://github.com/chenglou/pretext) to measure and flow justified text across a fixed 12-column grid at pixel precision — accounting for headlines, bylines, and images before Pretext runs. Editions are structured JSON files. Pages render at 2200×3600px and export to PNG or PDF.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Quick start" icon="rocket" href="/quickstart">
+    Install dependencies, start the dev server, and view your first edition in minutes.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="How it works" icon="gear" href="/how-it-works">
+    Understand the page grid, text layout engine, and runtime word capacity measurement.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Edition & content" icon="newspaper" href="/data-format">
+    Learn the JSON data format for editions, pages, stories, and widgets.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="API reference" icon="code" href="/api/editions/list">
+    Programmatically create editions, fill slots, and validate word counts via REST.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## What you can build
 
-Everything you need to create world-class documentation.
+<CardGroup cols={2}>
+  <Card title="6-page print editions" icon="layer-group" href="/page-layouts">
+    Front page, national, global, business, editorial, and interview page templates with named story slots.
+  </Card>
+  <Card title="AI-assisted content" icon="robot" href="/ai-workflow/overview">
+    Use the built-in API workflow to fill each page's slots with AI-generated content at the right word count.
+  </Card>
+  <Card title="Image shader effects" icon="wand-magic-sparkles" href="/images-and-shaders">
+    Apply dither, halftone, or grain shaders to images for an authentic print aesthetic.
+  </Card>
+  <Card title="Export to PNG & PDF" icon="file-export" href="/export">
+    Capture any page or full edition as high-resolution PNG or print-ready PDF.
+  </Card>
+</CardGroup>
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+## Get started
 
-## Need inspiration?
+<Steps>
+  <Step title="Install dependencies">
+    Clone the repository and install packages with Bun.
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+    ```bash
+    bun install
+    ```
+  </Step>
+  <Step title="Start the dev server">
+    The dev server runs on port 3002 and includes the REST API.
+
+    ```bash
+    bun dev
+    ```
+  </Step>
+  <Step title="Open a sample edition">
+    Navigate to `http://localhost:3002/edition/47` to see the included sample edition with all six pages.
+  </Step>
+  <Step title="Create your own edition">
+    Use the API or copy an existing edition JSON file to start building your own newspaper.
+
+    ```bash
+    curl -s -X POST http://localhost:3002/api/editions \
+      -H "Content-Type: application/json" \
+      -d '{"id": 49, "date": "2026-04-01", "day": "Wednesday", "region": "Goa"}'
+    ```
+  </Step>
+</Steps>

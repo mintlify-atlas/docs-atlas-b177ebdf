@@ -1,0 +1,159 @@
+---
+title: "Fill page slots"
+description: "Write content into one or more slots on a newspaper page."
+---
+
+## POST /api/editions/:id/pages/:page
+
+Updates one or more slots on a page. Each key in the request body is a slot key; each value is a partial object with the fields to update. Only the fields you include are changed — other fields are left as-is.
+
+After a successful write, the edition JSON is saved to disk and the corresponding `elements-data` file is synced so the canvas immediately renders the new content without a manual reload.
+
+## Path parameters
+
+<ParamField path="id" type="number" required>
+  The edition number (e.g. `47`).
+</ParamField>
+
+<ParamField path="page" type="string" required>
+  Two-digit page number. Valid values: `"01"` through `"06"`.
+</ParamField>
+
+## Request body
+
+An object where each key is a slot key and each value is a partial slot update. You can update one slot or several in a single request.
+
+**Updatable fields per slot:**
+
+| Field          | Type            | Description                                                     |
+| -------------- | --------------- | --------------------------------------------------------------- |
+| `section`      | `string`        | Category badge text, e.g. `"NATIONAL"`                          |
+| `headline`     | `string`        | Main headline                                                   |
+| `subheadline`  | `string`        | Optional deck line                                              |
+| `byline`       | `string`        | Attribution, e.g. `"SA News Bureau / New Delhi, March 30"`      |
+| `body`         | `string`        | Full article body text                                          |
+| `image`        | `object \| null` | `ArticleImage` object (`url`, `caption`, `credit`, `shaderEffect`) |
+
+### Single slot
+
+```json
+{
+  "lead": {
+    "section": "NATIONAL",
+    "headline": "Major development in ongoing situation",
+    "subheadline": "Experts say situation warrants careful monitoring",
+    "byline": "SA News Bureau / New Delhi, March 30",
+    "body": "Full article text here..."
+  }
+}
+```
+
+### Multiple slots in one request
+
+```json
+{
+  "lead": {
+    "section": "NATIONAL",
+    "headline": "Major development in ongoing situation",
+    "byline": "SA News Bureau / New Delhi, March 30",
+    "body": "Full article text here..."
+  },
+  "story2": {
+    "section": "STATE",
+    "headline": "Local infrastructure project gets green light",
+    "byline": "SA News Bureau / Panaji, March 30",
+    "body": "The state cabinet cleared the long-pending project..."
+  }
+}
+```
+
+## Response
+
+Returns a `results` map with one entry per slot key that was submitted.
+
+```json
+{
+  "ok": true,
+  "results": {
+    "lead": {
+      "ok": true,
+      "words": 724,
+      "target": 724,
+      "pct": 100,
+      "overflow": false
+    }
+  }
+}
+```
+
+### Result fields
+
+<ResponseField name="ok" type="boolean">
+  `true` if the slot's word count is within ±15 words of the target budget. `false` if the word count falls outside that range.
+</ResponseField>
+
+<ResponseField name="words" type="number">
+  Current word count of the body after the update.
+</ResponseField>
+
+<ResponseField name="target" type="number | null">
+  Word budget for this slot (total word capacity). `null` for widget slots that have no word budget.
+</ResponseField>
+
+<ResponseField name="pct" type="number">
+  Fill percentage (0–100, capped). Aim for `pct >= 90` before marking a page complete.
+</ResponseField>
+
+<ResponseField name="overflow" type="boolean">
+  `true` when the body exceeds the target by more than 15 words. Only present for article slots with a word budget.
+</ResponseField>
+
+<Warning>
+  If `overflow` is `true`, the body is too long and will be silently clipped at render time. Trim the body until `overflow` is `false` before exporting the page.
+</Warning>
+
+## What happens on success
+
+1. The updated slot data is merged into `data/edition-<id>.json` and written to disk.
+2. The corresponding `elements-data-<id>-<page>.json` canvas file is patched in-place so that the live canvas reflects the new content immediately.
+
+## Errors
+
+| Status | Condition                                                     |
+| ------ | ------------------------------------------------------------- |
+| `404`  | Edition `id` does not exist                                   |
+| `400`  | Page `page` does not exist in the edition                     |
+| `400`  | Request body is not valid JSON                                |
+
+If a slot key in the body does not exist on the page, that slot's result entry will contain `{ "ok": false, "error": "Unknown slot '...' on page ..." }` and the remaining valid slots will still be written.
+
+## Example
+
+```bash
+curl -X POST http://localhost:3002/api/editions/47/pages/01 \
+  -H "Content-Type: application/json" \
+  -d '{
+    "lead": {
+      "section": "NATIONAL",
+      "headline": "Major development in ongoing situation",
+      "subheadline": "Experts say situation warrants careful monitoring",
+      "byline": "SA News Bureau / New Delhi, March 30",
+      "body": "Full article text here..."
+    }
+  }'
+```
+
+```json
+{
+  "ok": true,
+  "results": {
+    "lead": {
+      "ok": true,
+      "words": 724,
+      "target": 724,
+      "pct": 100,
+      "overflow": false
+    }
+  }
+}
+```

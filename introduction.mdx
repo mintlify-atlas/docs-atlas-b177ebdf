@@ -1,0 +1,45 @@
+---
+title: "Introduction"
+description: "A browser-based newspaper layout engine. Pixel-perfect justified text flows across a 12-column grid. Multi-page, template-based, with AI content workflow and PDF/PNG export."
+---
+
+Newspaper Designer is a browser-based layout engine for producing print-quality newspaper editions. It uses [`@chenglou/pretext`](https://github.com/chenglou/pretext) to measure and flow justified text across a fixed 12-column grid at pixel precision — accounting for headlines, bylines, and images before Pretext runs. Editions are structured JSON files. Pages render at 2200×3600px and export to PNG or PDF.
+
+## Key features
+
+- **Pixel-perfect justified text** — `@chenglou/pretext` measures fonts through the browser engine and packs lines into columns at the pixel level
+- **12-column × 16-row grid** — each 2200×3600px page divides into an inner content area of 2160×3560px; column unit is 180px, row unit is 222.5px
+- **6 page templates** — front page, national, global, business, editorial, and interview, each with named story slots
+- **Runtime word capacity** — column capacities are computed from actual rendered DOM heights, not static targets; change a headline or image and text flow adjusts automatically
+- **Image shader effects** — `@paper-design/shaders-react` provides dither, halftone, and grain post-processing for an authentic print aesthetic
+- **AI content workflow** — a built-in REST API lets you create editions, retrieve word budgets per slot, fill content, and validate fit
+- **Export** — PNG (current page), PDF (current page), or PDF (full edition, all pages)
+
+## Stack
+
+| Package | Version | Role |
+|---|---|---|
+| React | 19 | UI framework |
+| TanStack Router | 1.x | File-based routing |
+| Tailwind CSS | v4 | Utility-first styling |
+| Vite | 7 | Dev server and build tool |
+| Bun | — | Package manager and runtime |
+| `@chenglou/pretext` | 0.0.2 | Text layout engine |
+| `@paper-design/shaders-react` | 0.0.72 | Image shader effects |
+
+## Where to go next
+
+<CardGroup cols={2}>
+  <Card title="Quick start" icon="rocket" href="/quickstart">
+    Install dependencies, start the dev server, and view your first edition in minutes.
+  </Card>
+  <Card title="How it works" icon="gear" href="/how-it-works">
+    Understand the page grid, text layout engine, and runtime word capacity measurement.
+  </Card>
+  <Card title="Data format" icon="file-code" href="/data-format">
+    Learn the JSON structure for editions, pages, stories, and widgets.
+  </Card>
+  <Card title="AI workflow" icon="robot" href="/ai-workflow/overview">
+    Use the API-driven workflow to fill each page's slots with AI-generated content at the right word count.
+  </Card>
+</CardGroup>

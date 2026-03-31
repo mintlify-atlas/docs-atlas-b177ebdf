@@ -1,0 +1,147 @@
+---
+title: "Slot types"
+description: "Column counts, word targets, and layout rules for every slot type in the newspaper engine."
+---
+
+Slot types are set on the `slotType` field of every `Story` object. The value determines the story's column span, physical height on the page, and approximate word capacity.
+
+## SlotType union
+
+```typescript
+export type SlotType =
+  | "lead"            // P01: 5 cols, ~750 words
+  | "story-3col"      // ~320 words
+  | "story-2col"      // ~140 words
+  | "story-4col"      // ~550 words
+  | "story-3col-tall" // ~670 words
+  | "story-3col-mid"  // ~295 words
+  | "story-4col-tall" // ~1700 words (interview)
+  | "image-story"     // headline + image only, no body
+  | "editorial";      // 4 cols, ~1850 words
+```
+
+---
+
+## Word targets
+
+Word targets are baked into `SLOT_WORD_TARGETS` in `src/lib/types.ts`:
+
+```typescript
+export const SLOT_WORD_TARGETS: Record<SlotType, number> = {
+  lead: 750,
+  "story-3col": 320,
+  "story-2col": 140,
+  "story-4col": 550,
+  "story-3col-tall": 670,
+  "story-3col-mid": 295,
+  "story-4col-tall": 1700,
+  "image-story": 0,
+  editorial: 1850,
+};
+```
+
+<Warning>
+Word targets are approximate guidelines. Actual capacity is computed at runtime from measured DOM heights — headline size, subheadline length, byline, and image dimensions are all measured from the live DOM before Pretext runs. Use `/api/editions/:id/pages/:page/budget` for accurate per-slot word counts.
+</Warning>
+
+---
+
+## Slot reference
+
+| Slot type | Columns | Word target | Used on |
+|-----------|---------|-------------|---------|
+| `lead` | 5 | 750 | P01 main story |
+| `story-3col` | 3 | 320 | P01, P02–P04 |
+| `story-2col` | 2 | 140 | P01 sidebar |
+| `story-4col` | 4 | 550 | P02–P03 |
+| `story-3col-tall` | 3 | 670 | P02–P03 tall slot |
+| `story-3col-mid` | 3 | 295 | P04 (story1, story2) |
+| `story-4col-tall` | 4 | 1700 | P04 (story5), P06 interview |
+| `image-story` | — | 0 | Headline + image only, no body |
+| `editorial` | 4 | 1850 | P05 editorial |
+
+---
+
+## Slot details
+
+<CardGroup cols={2}>
+  <Card title="lead" icon="newspaper">
+    The dominant front-page story. Spans 5 of the 12 grid columns. Target: ~750 words (~4,500 characters). Supports an optional image.
+  </Card>
+  <Card title="story-3col" icon="columns">
+    Standard 3-column story. Used on P01 as `story2` and throughout P02–P04. Target: ~320 words (~1,900 characters).
+  </Card>
+  <Card title="story-2col" icon="sidebar">
+    Narrow sidebar story on P01 (`story3`). Target: ~140 words (~840 characters).
+  </Card>
+  <Card title="story-4col" icon="layout">
+    Wide 4-column story. Appears as `story4` on P02–P03. Target: ~550 words (~3,300 characters).
+  </Card>
+  <Card title="story-3col-tall" icon="arrow-up">
+    Tall variant of the 3-column slot. Used as `story5` on P02–P03. Extra height accommodates ~670 words (~4,000 characters).
+  </Card>
+  <Card title="story-3col-mid" icon="minus">
+    Mid-height 3-column slot. Exclusive to P04 (`story1` and `story2`). Target: ~295 words (~1,770 characters).
+  </Card>
+  <Card title="story-4col-tall" icon="book-open">
+    Full-height 4-column slot for long-form content. Used as `story5` on P04 and `interview` on P06. Target: ~1,700 words (~10,200 characters).
+  </Card>
+  <Card title="editorial" icon="pen">
+    4-column editorial slot on P05. Largest body slot in the paper. Target: ~1,850 words (~11,100 characters).
+  </Card>
+</CardGroup>
+
+---
+
+## image-story slots
+
+When `slotType` is `"image-story"`, the story frame is filled entirely by the image. No body text is rendered regardless of what is in the `body` field.
+
+```typescript
+{
+  slotType: "image-story",
+  section: "JUDICIARY | LANDMARK RULING",
+  headline: "Supreme Court strikes down age restriction on maternity leave for adoptive mothers",
+  subheadline: "Bench rules all adoptive mothers are entitled to twelve weeks of paid leave",
+  byline: "SA News Bureau / New Delhi, March 18",
+  body: "",          // ignored — leave empty
+  image: {
+    url: "/data/images/supreme-court.jpg",
+    caption: "The Supreme Court of India.",
+    credit: "SA News Bureau",
+    shaderEffect: "halftone"
+  }
+}
+```
+
+The headline, subheadline, and byline are still rendered as an overlay or caption block depending on the template — only the `body` is suppressed.
+
+---
+
+## Overflow behaviour
+
+Text that overflows the measured slot capacity is **silently clipped** at render time. Pretext fills columns to the pixel and discards any remaining content. Always validate content lengths before export using the `/api/validate` endpoint:
+
+```bash
+POST /api/validate
+Content-Type: application/json
+
+{
+  "slotType": "lead",
+  "body": "Your article text here..."
+}
+```
+
+Response:
+
+```json
+{
+  "fits": true,
+  "currentWords": 748,
+  "targetWords": 750,
+  "needed": 2,
+  "overflow": ""
+}
+```
+
+Keep all body text within ±5% of the slot's word target to avoid visible clipping.

@@ -1,0 +1,183 @@
+---
+title: "API-driven workflow"
+description: "Fill edition slots page by page using the built-in API — the recommended approach for AI content generation."
+---
+
+The API-driven workflow fills each page's article slots one at a time, validating word counts against actual rendered slot dimensions before writing to disk. This is the most reliable way to generate an edition because the server measures real canvas capacity rather than relying on static targets.
+
+<Note>
+  `story1` on P02/P03 is an image-story slot (no body budget — headline and image only). Widget slots (`inBrief`, `thoughtOfDay`, `teasers`, `kabirVaani`, `geetaSaar`, `weekInHistory`, `thisWeekOnX`, `transformation`) have no word budget and should be filled with appropriate structured content.
+</Note>
+
+---
+
+## Workflow
+
+<Steps>
+  <Step title="Verify the dev server is running">
+    Before doing anything, confirm the server is live and responsive:
+
+    ```bash
+    curl -s http://localhost:3002/api/editions | python3 -m json.tool
+    ```
+
+    <Warning>
+      If this returns a 404 or connection refused, the server is stale or not running. Do not proceed until it responds correctly. A stale server (started before recent code changes) will write to the wrong path, creating a second copy of the JSON that silently diverges from what the editor reads.
+
+      To restart: `cd ~/Developer/sa-news-engine/sa-news-epaper && bun run dev`
+    </Warning>
+  </Step>
+
+  <Step title="Create the edition shell">
+    POST to create an empty edition scaffold. Replace `<EDITION_ID>` and the date fields with your values:
+
+    ```bash
+    curl -s -X POST http://localhost:3002/api/editions \
+      -H "Content-Type: application/json" \
+      -d '{"id": <EDITION_ID>, "date": "<YYYY-MM-DD>", "day": "<Weekday>", "region": "Goa"}'
+    ```
+
+    **Success response:**
+
+    ```json
+    { "ok": true, "id": 48, "date": "2026-03-30" }
+    ```
+
+    A `409` response means the edition already exists — safe to continue.
+
+    After creation, verify the file was written to the correct location:
+
+    ```bash
+    ls -la data/edition-<id>.json
+    ```
+  </Step>
+
+  <Step title="Check fill status">
+    At any point, retrieve the current fill percentage across all pages:
+
+    ```bash
+    curl -s http://localhost:3002/api/editions/<id>
+    ```
+
+    Returns page-level fill percentages. Target 100% on each page before export.
+  </Step>
+
+  <Step title="Get word budgets for a page">
+    Before writing content for a page, fetch its exact word budgets from the live canvas:
+
+    ```bash
+    curl -s http://localhost:3002/api/editions/<id>/pages/<pageNum>/budget
+    ```
+
+    Returns a compact summary — `{ total, current, pct }` — per slot. These figures account for the actual headline, subheadline, image, and font metrics for that specific page.
+
+    To see full slot content alongside budgets:
+
+    ```bash
+    curl -s http://localhost:3002/api/editions/<id>/pages/<pageNum>
+    ```
+  </Step>
+
+  <Step title="Fill slots with body text">
+    POST content for one or more slots on a page. Multiple slots can be updated in a single request:
+
+    ```bash
+    curl -s -X POST http://localhost:3002/api/editions/<id>/pages/<pageNum> \
+      -H "Content-Type: application/json" \
+      -d '{
+        "lead": {
+          "section": "NATIONAL",
+          "headline": "Headline text here",
+          "subheadline": "Optional subheadline",
+          "byline": "SA News Bureau / New Delhi, March 30",
+          "body": "Article body text..."
+        }
+      }'
+    ```
+
+    The request body is an object keyed by slot name. Each value is a story object. You can include multiple slot keys to fill several slots at once.
+  </Step>
+
+  <Step title="Verify the slot fill response">
+    The API returns a result object per slot. Check these fields:
+
+    | Field | Meaning |
+    |-------|---------|
+    | `ok: true` | Body is within ±15 words of the slot target |
+    | `pct` | Fill percentage — aim for ≥ 90 |
+    | `overflow: true` | Body is too long — trim it before finalising |
+
+    Also spot-check that the write landed in the correct file on disk (not `src/data/`):
+
+    ```bash
+    python3 -c "
+    import json
+    d = json.load(open('data/edition-<id>.json'))
+    for k, v in d['pages']['<pageNum>'].items():
+        body = v.get('body','')
+        print(f'{k}: {len(body.split())} words, headline={repr(v.get(\"headline\",\"\"))[:50]}')
+    "
+    ```
+
+    If the headline is empty but the POST returned `ok: true`, the server wrote to `src/data/` instead. Stop, restart the server, and re-POST.
+  </Step>
+
+  <Step title="Repeat for each page">
+    Repeat steps 4–6 for pages 02 through 06. The slot keys and budgets differ per page — use the budget endpoint for each page before generating content.
+  </Step>
+
+  <Step title="Export when all pages are at 100%">
+    Confirm all pages are fully filled:
+
+    ```bash
+    curl -s http://localhost:3002/api/editions/<id>
+    ```
+
+    Then export:
+
+    ```bash
+    # PNG — single page
+    curl "http://localhost:3002/api/export?edition=<id>&page=01&format=png" -o page01.png
+
+    # PDF — single page
+    curl "http://localhost:3002/api/export?edition=<id>&page=01&format=pdf" -o page01.pdf
+    ```
+  </Step>
+</Steps>
+
+---
+
+## Reference: word budgets per slot
+
+These are the measured word budgets for a default edition (no images, standard headlines). Your actual budgets from the `/budget` endpoint may differ slightly.
+
+| Page | Slot | Columns | Total words |
+|------|------|---------|-------------|
+| 01 | lead | 5 | 724 |
+| 01 | story2 | 3 | 308 |
+| 01 | story3 | 2 | 134 |
+| 02 | story2 | 3 | 308 |
+| 02 | story3 | 3 | 305 |
+| 02 | story4 | 4 | 532 |
+| 02 | story5 | 3 | 662 |
+| 03 | story2–5 | — | same as P02 |
+| 04 | story1 | 3 | 409 |
+| 04 | story2 | 3 | 409 |
+| 04 | story3 | 3 | 296 |
+| 04 | story4 | 3 | 296 |
+| 04 | story5 | 4 | 532 |
+| 05 | editorial | 4 | 1825 |
+| 06 | interview | 4 | 1692 |
+
+---
+
+## Reference: slot keys per page
+
+| Page | Slot keys |
+|------|-----------|
+| 01 | `lead`, `story2`, `story3`, `inBrief` (widget), `thoughtOfDay` (widget), `teasers` (widget) |
+| 02 | `story1` (image), `story2`, `story3`, `story4`, `story5` |
+| 03 | `story1` (image), `story2`, `story3`, `story4`, `story5` |
+| 04 | `story1`, `story2`, `story3`, `story4`, `story5` |
+| 05 | `editorial`, `kabirVaani`, `geetaSaar`, `weekInHistory` |
+| 06 | `interview`, `thisWeekOnX`, `transformation` |

@@ -1,0 +1,80 @@
+---
+title: "Image upload & serving"
+description: "Upload images to the dev server and serve them to the layout engine."
+---
+
+## POST /api/upload-image
+
+Uploads a raw image file to `data/images/` and returns a URL path that can be used directly in an edition JSON `image.url` field.
+
+### Query parameters
+
+<ParamField query="filename" type="string" required>
+  The filename to save the image as. Special characters (anything other than alphanumeric, dots, hyphens, and underscores) are replaced with underscores before saving.
+</ParamField>
+
+### Request body
+
+Raw binary image data. Any common image format is accepted: `jpg`, `png`, `webp`, `gif`, `svg`.
+
+### Response
+
+```json
+{ "ok": true, "path": "/api/local-image?file=images/photo.jpg" }
+```
+
+<ResponseField name="ok" type="boolean">
+  `true` on a successful upload.
+</ResponseField>
+
+<ResponseField name="path" type="string">
+  The URL path to use as the `url` field in an image object within the edition JSON.
+</ResponseField>
+
+<Note>
+  Special characters in filenames are replaced with underscores. The returned path is what you put in the edition JSON `image.url` field.
+</Note>
+
+### Example
+
+```bash
+curl -X POST "http://localhost:3002/api/upload-image?filename=48-01-lead.jpg" \
+  --data-binary @/path/to/photo.jpg
+```
+
+Use the returned path in your edition JSON:
+
+```json
+"image": {
+  "url": "/api/local-image?file=images/48-01-lead.jpg",
+  "caption": "Caption text",
+  "credit": "Photo credit",
+  "shaderEffect": "halftone"
+}
+```
+
+---
+
+## GET /api/local-image
+
+Serves a local image file by relative path. Used by the layout engine to load images referenced with `/api/local-image?file=...` URLs.
+
+### Query parameters
+
+<ParamField query="file" type="string" required>
+  Relative file path under `data/` (e.g. `"images/photo.jpg"`).
+</ParamField>
+
+### How it works
+
+The server first looks for the file under `data/` (relative to the project root). If it is not found there, it falls back to searching `~/Downloads/` by filename stem as a convenience for local development.
+
+Returns the image binary with the correct `Content-Type` header and a `Cache-Control: max-age=3600` directive.
+
+Supported formats: `jpg`, `jpeg`, `png`, `webp`, `gif`, `svg`.
+
+---
+
+<Tip>
+  You can also reference images placed in `data/images/` directly as `"/data/images/filename.jpg"` — both approaches work.
+</Tip>
